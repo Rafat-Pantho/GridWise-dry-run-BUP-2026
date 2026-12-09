@@ -1,0 +1,7 @@
+first you need to read @test_sample.json and understand the structure.
+here you have to create a python script that will read the test_sample.jsom file and for every case you have to take the "input" and send it to an api "example.com/v1/jsafdlkj". the api will respond
+
+what you have to do is you have to write a python code to compare the "ecpected output" with the api response.
+and the script should create a log file.
+1. if matches just keeps : ok
+2. if not matched only the unmatched part.
