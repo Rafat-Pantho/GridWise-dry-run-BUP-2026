@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, Request
 
 from app.config import Settings, get_settings
+from app.directive_interpretation.interpreter import DirectiveInterpreter
 from app.services.optimization_service import OptimizationService
 
 
@@ -23,4 +24,13 @@ def get_optimization_service(settings: SettingsDep) -> OptimizationService:
 
 OptimizationServiceDep = Annotated[
     OptimizationService, Depends(get_optimization_service)
+]
+
+
+def get_directive_interpreter(request: Request) -> DirectiveInterpreter:
+    return request.app.state.directive_interpreter
+
+
+DirectiveInterpreterDep = Annotated[
+    DirectiveInterpreter, Depends(get_directive_interpreter)
 ]

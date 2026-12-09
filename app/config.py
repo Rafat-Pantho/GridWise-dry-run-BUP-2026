@@ -10,7 +10,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -35,11 +35,32 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr | None = None
     gemini_model: str = "gemma-4-26b-a4b-it"
     gemini_api_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
-    llm_timeout_seconds: float = Field(default=8.0, gt=0, le=25)
-    llm_max_retries: int = Field(default=2, ge=0, le=5)
-    llm_retry_base_delay_seconds: float = Field(default=0.25, ge=0, le=5)
+    llm_timeout_seconds: float = Field(
+        default=8.0,
+        gt=0,
+        le=8,
+        validation_alias=AliasChoices(
+            "GEMINI_TIMEOUT_SECONDS", "LLM_TIMEOUT_SECONDS"
+        ),
+    )
+    llm_max_retries: int = Field(
+        default=2,
+        ge=0,
+        le=2,
+        validation_alias=AliasChoices("GEMINI_MAX_RETRIES", "LLM_MAX_RETRIES"),
+    )
+    llm_retry_base_delay_seconds: float = Field(
+        default=0.25, ge=0, le=5
+    )
     llm_retry_max_delay_seconds: float = Field(default=2.0, ge=0, le=10)
     llm_structured_output: bool = True
+    gemini_temperature: float = Field(default=0.0, ge=0, le=2)
+    gemini_max_output_tokens: int = Field(
+        default=1024,
+        ge=128,
+        le=8192,
+        validation_alias=AliasChoices("GEMINI_MAX_OUTPUT_TOKENS"),
+    )
 
     solver_name: str = "HiGHS"
     optimization_time_limit_seconds: float = Field(default=10.0, gt=0, le=30)

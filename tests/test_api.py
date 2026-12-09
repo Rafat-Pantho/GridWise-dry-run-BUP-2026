@@ -4,6 +4,7 @@ from copy import deepcopy
 from typing import Any
 
 from app.api.dependencies import get_optimization_service
+from app.llm.exceptions import LLMAuthenticationError
 from app.schemas.response import OptimizeEnergyResponse
 
 
@@ -13,6 +14,11 @@ class _FakeOptimizationService:
 
     async def optimize(self, request):
         return self._response
+
+
+class _FailingOptimizationService:
+    async def optimize(self, request):
+        raise LLMAuthenticationError("provider details and secret must stay private")
 
 
 def test_health_returns_exact_readiness_contract(client) -> None:
@@ -61,6 +67,23 @@ def test_empty_body_returns_422(client) -> None:
 
     assert response.status_code == 422
     assert "detail" in response.json()
+
+
+def test_llm_failure_is_controlled_and_provider_details_are_hidden(
+    app, client, valid_request_payload: dict[str, Any]
+) -> None:
+    app.dependency_overrides[get_optimization_service] = (
+        lambda: _FailingOptimizationService()
+    )
+
+    response = client.post("/optimize-energy", json=valid_request_payload)
+
+    assert response.status_code == 503
+    assert "provider details" not in response.text
+    assert "secret" not in response.text
+    assert response.json() == {
+        "detail": "The language model provider rejected its credentials."
+    }
 
 
 def test_more_than_three_notes_is_rejected(

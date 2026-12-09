@@ -29,6 +29,11 @@ class LLMAuthenticationError(LLMError):
     public_message = "The language model provider rejected its credentials."
 
 
+class LLMRequestError(LLMError):
+    code = "llm_request_error"
+    public_message = "The language model rejected the request configuration."
+
+
 class LLMTimeoutError(LLMError):
     code = "llm_timeout"
     public_message = "The language model request timed out."

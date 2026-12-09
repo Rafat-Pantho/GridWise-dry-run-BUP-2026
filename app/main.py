@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator
 
 from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
@@ -13,6 +15,9 @@ from app.api.routes import router
 from app.config import get_settings
 from app.optimizer.constraints import DirectiveValidationError
 from app.optimizer.solver import OptimizationInfeasibleError
+from app.directive_interpretation.interpreter import GeminiDirectiveInterpreter
+from app.llm.client import GeminiClient
+from app.llm.exceptions import LLMError
 from app.services.optimization_service import PipelineNotReadyError
 
 logger = logging.getLogger(__name__)
@@ -20,7 +25,18 @@ logger = logging.getLogger(__name__)
 
 def create_app() -> FastAPI:
     settings = get_settings()
-    app = FastAPI(title=settings.app_name, version="0.1.0")
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        gemini_client = GeminiClient(settings)
+        app.state.gemini_client = gemini_client
+        app.state.directive_interpreter = GeminiDirectiveInterpreter(gemini_client)
+        try:
+            yield
+        finally:
+            await gemini_client.aclose()
+
+    app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)
     app.include_router(router)
 
     @app.exception_handler(RequestValidationError)
@@ -54,6 +70,16 @@ def create_app() -> FastAPI:
         return JSONResponse(
             status_code=422,
             content={"detail": f"Infeasible optimization problem: {exc}"},
+    @app.exception_handler(LLMError)
+    async def llm_error_handler(request: Request, exc: LLMError) -> JSONResponse:
+        logger.warning("LLM pipeline failed", extra={"error_code": exc.code})
+        status_code = 500 if exc.code in {
+            "llm_malformed_response",
+            "llm_validation_error",
+        } else 503
+        return JSONResponse(
+            status_code=status_code,
+            content={"detail": exc.public_message},
         )
 
     @app.exception_handler(PipelineNotReadyError)
@@ -69,9 +95,12 @@ def create_app() -> FastAPI:
     async def unhandled_exception_handler(
         request: Request, exc: Exception
     ) -> JSONResponse:
-        # Log internally for diagnosis, but never return the stack trace or
-        # provider payload to the caller.
-        logger.exception("Unhandled application error")
+        # Log only the exception type. Exception strings and tracebacks can
+        # accidentally contain sensitive request/provider details.
+        logger.error(
+            "Unhandled application error",
+            extra={"error_type": type(exc).__name__},
+        )
         return JSONResponse(
             status_code=500,
             content={"detail": "Internal server error."},
