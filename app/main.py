@@ -70,6 +70,8 @@ def create_app() -> FastAPI:
         return JSONResponse(
             status_code=422,
             content={"detail": f"Infeasible optimization problem: {exc}"},
+        )
+
     @app.exception_handler(LLMError)
     async def llm_error_handler(request: Request, exc: LLMError) -> JSONResponse:
         logger.warning("LLM pipeline failed", extra={"error_code": exc.code})

@@ -46,7 +46,7 @@ def check_http_endpoints(base_url: str, sample_input: dict) -> list[str]:
     base = base_url.rstrip("/")
     print(f"\n[1/2] Checking live HTTP endpoints at {base} ...")
 
-    with httpx.Client(timeout=15.0) as client:
+    with httpx.Client(timeout=30.0) as client:
         # 1. GET /health
         try:
             r = client.get(f"{base}/health")
@@ -95,9 +95,10 @@ def check_http_endpoints(base_url: str, sample_input: dict) -> list[str]:
                     f"(cost={body.total_cost_bdt:.2f} BDT, 0 violations)"
                 )
         elif r.status_code == 503:
+            detail = r.json().get("detail", r.text)
             print(
-                "  [PASS] POST /optimize-energy (valid) -> 503 "
-                "(controlled PipelineNotReadyError; Person 1 LLM interpreter not yet wired)"
+                f"  [WARN] POST /optimize-energy (valid) -> 503 "
+                f"(controlled error from upstream LLM provider: {detail})"
             )
         else:
             failures.append(

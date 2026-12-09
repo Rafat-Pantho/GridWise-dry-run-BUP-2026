@@ -292,3 +292,29 @@ async def test_owned_transport_is_reused_and_closed():
     assert client._http_client is transport
     await client.aclose()
     assert transport.is_closed is True
+
+
+@pytest.mark.asyncio
+async def test_thought_parts_are_skipped_when_extracting_text():
+    async with httpx.AsyncClient() as transport:
+        client = GeminiClient(make_settings(), http_client=transport)
+        with respx.mock(base_url=BASE_URL) as router:
+            router.post(MODEL_PATH).mock(
+                return_value=httpx.Response(
+                    200,
+                    json={
+                        "candidates": [
+                            {
+                                "content": {
+                                    "parts": [
+                                        {"text": "* Internal reasoning...", "thought": True},
+                                        {"text": '{"directive_interpretation": []}'},
+                                    ]
+                                }
+                            }
+                        ]
+                    },
+                )
+            )
+            result = await client.generate_text("prompt")
+    assert result == '{"directive_interpretation": []}'

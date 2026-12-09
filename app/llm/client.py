@@ -238,10 +238,13 @@ class GeminiClient:
         if not isinstance(parts, list):
             raise LLMEmptyResponseError("Gemini candidate content had no parts")
 
+        # Skip model thinking/reasoning parts (e.g. Gemma 4 / Gemini thinking
+        # models emit {"text": "...", "thought": true} before the final JSON).
         text_parts = [
             part["text"]
             for part in parts
             if isinstance(part, Mapping)
+            and not part.get("thought", False)
             and isinstance(part.get("text"), str)
             and part["text"].strip()
         ]

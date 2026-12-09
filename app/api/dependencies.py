@@ -18,19 +18,22 @@ def get_app_settings() -> Settings:
 SettingsDep = Annotated[Settings, Depends(get_app_settings)]
 
 
-def get_optimization_service(settings: SettingsDep) -> OptimizationService:
-    return OptimizationService(settings)
-
-
-OptimizationServiceDep = Annotated[
-    OptimizationService, Depends(get_optimization_service)
-]
-
-
 def get_directive_interpreter(request: Request) -> DirectiveInterpreter:
     return request.app.state.directive_interpreter
 
 
 DirectiveInterpreterDep = Annotated[
     DirectiveInterpreter, Depends(get_directive_interpreter)
+]
+
+
+def get_optimization_service(
+    settings: SettingsDep,
+    interpreter: DirectiveInterpreterDep,
+) -> OptimizationService:
+    return OptimizationService(settings, interpreter=interpreter)
+
+
+OptimizationServiceDep = Annotated[
+    OptimizationService, Depends(get_optimization_service)
 ]

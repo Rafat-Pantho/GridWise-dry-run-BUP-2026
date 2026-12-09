@@ -117,3 +117,33 @@ def test_inconsistent_battery_bounds_are_rejected(
     response = client.post("/optimize-energy", json=payload)
 
     assert response.status_code == 422
+
+
+def test_full_stitched_pipeline_from_interpreter_to_optimizer(
+    app,
+    client,
+    valid_request_payload: dict[str, Any],
+    sample_case: dict[str, Any],
+) -> None:
+    """Verify default OptimizationService wires DirectiveInterpreter -> HighsEnergyOptimizer."""
+    import json
+    from app.directive_interpretation.interpreter import GeminiDirectiveInterpreter
+
+    class _StubTextClient:
+        async def generate_text(self, prompt: str, *, system_instruction: str | None = None) -> str:
+            return json.dumps(
+                {
+                    "directive_interpretation": sample_case["expected_output"][
+                        "directive_interpretation"
+                    ]
+                }
+            )
+
+    app.state.directive_interpreter = GeminiDirectiveInterpreter(_StubTextClient())
+
+    response = client.post("/optimize-energy", json=valid_request_payload)
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["scenario_id"] == valid_request_payload["scenario_id"]
+    assert abs(body["total_cost_bdt"] - sample_case["expected_output"]["total_cost_bdt"]) <= 0.01
