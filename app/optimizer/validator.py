@@ -1,18 +1,17 @@
 """Independent schedule replay and constraint verifier.
 
 Replays an OptimizeEnergyResponse hour-by-hour against the request and ground-truth
-directives using the official 0.01 kWh / 0.01 BDT tolerance. Useful both for unit
-tests and as an optional runtime safety check before returning API responses.
+directives using the official 0.01 kWh / 0.01 BDT tolerance.
 """
 
 from __future__ import annotations
 
-from app.directives import compile_hard_constraints
-from app.schemas import (
-    DirectiveInterpretation,
-    OptimizeEnergyRequest,
-    OptimizeEnergyResponse,
-)
+from collections.abc import Sequence
+
+from app.optimizer.constraints import compile_hard_constraints
+from app.schemas.directives import DirectiveInterpretation
+from app.schemas.request import OptimizeEnergyRequest
+from app.schemas.response import OptimizeEnergyResponse
 
 TOLERANCE = 0.01
 
@@ -20,7 +19,7 @@ TOLERANCE = 0.01
 def verify_schedule(
     request: OptimizeEnergyRequest,
     response: OptimizeEnergyResponse,
-    ground_truth_directives: list[DirectiveInterpretation] | None = None,
+    ground_truth_directives: Sequence[DirectiveInterpretation] | None = None,
     tolerance: float = TOLERANCE,
 ) -> list[str]:
     """Return a list of constraint violation messages (empty list == fully valid)."""

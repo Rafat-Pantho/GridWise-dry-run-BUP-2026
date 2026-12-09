@@ -1,1 +1,1 @@
-"""GridWise LLM-Assisted Energy Optimization API package."""
+__version__ = "0.1.0"
