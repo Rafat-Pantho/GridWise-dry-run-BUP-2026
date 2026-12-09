@@ -1,0 +1,142 @@
+{
+  "service": "GridWise Energy Optimization API",
+  "version": "1.0.0",
+  "base_url_local": "http://127.0.0.1:8000",
+  "run_command": "uvicorn app.main:app --host 0.0.0.0 --port 8000",
+  "env_config": {
+    "source": ".env (loaded by app/config.py via pydantic-settings)",
+    "example_file": ".env.example",
+    "variables": [
+      "GEMINI_API_KEY",
+      "GEMINI_MODEL",
+      "GEMINI_API_BASE_URL",
+      "LLM_TIMEOUT_SECONDS",
+      "LLM_MAX_RETRIES",
+      "LLM_RETRY_BASE_DELAY_SECONDS",
+      "LLM_RETRY_MAX_DELAY_SECONDS",
+      "LLM_STRUCTURED_OUTPUT",
+      "HOST",
+      "PORT",
+      "ENVIRONMENT",
+      "LOG_LEVEL",
+      "SOLVER_NAME",
+      "OPTIMIZATION_TIME_LIMIT_SECONDS"
+    ]
+  },
+  "endpoints": [
+    {
+      "name": "Health Check",
+      "method": "GET",
+      "path": "/health",
+      "description": "Readiness probe for the judging harness, Docker, and Render.",
+      "request_body": null,
+      "responses": {
+        "200": {
+          "description": "Service is healthy and ready.",
+          "schema": {
+            "status": "ok"
+          }
+        }
+      }
+    },
+    {
+      "name": "Optimize 24-Hour Energy Schedule",
+      "method": "POST",
+      "path": "/optimize-energy",
+      "description": "Interprets 1-3 natural-language operator notes via Person 1's LLM+guardrails module, enforces all base GridWise physics and hard directives, solves the 24-hour cost-minimization LP (HiGHS), and returns the schedule with recalculated totals.",
+      "content_type": "application/json",
+      "request_schema": {
+        "scenario_id": "string (non-empty, echoed in response)",
+        "operator_notes": "array<string> (1 to 3 non-empty natural-language strings)",
+        "hours": [
+          {
+            "hour": "integer (0..23, exactly 24 unique entries)",
+            "demand_kwh": "number (>= 0)",
+            "solar_kwh": "number (>= 0)",
+            "tariff_bdt_per_kwh": "number (>= 0)"
+          }
+        ],
+        "battery": {
+          "capacity_kwh": "number (>= 0)",
+          "initial_energy_kwh": "number (minimum_energy_kwh <= initial <= capacity_kwh)",
+          "minimum_energy_kwh": "number (0 <= minimum <= capacity_kwh)",
+          "max_charge_kwh_per_hour": "number (>= 0)",
+          "max_discharge_kwh_per_hour": "number (>= 0)"
+        }
+      },
+      "response_schema": {
+        "scenario_id": "string (exact echo of input scenario_id)",
+        "directive_interpretation": [
+          {
+            "note_index": "integer (0..N-1 in ascending order)",
+            "applies": "boolean (false for no_op, true for all other directive types)",
+            "directive_type": "enum: solar_reduction | minimum_battery_reserve | no_charge_window | no_discharge_window | max_grid_window | no_op",
+            "structured_adjustment": {
+              "no_op": null,
+              "solar_reduction": {
+                "hours": "array<int> (unique 0..23 ascending)",
+                "factor": "number (0.0..1.0 usable solar fraction remaining)"
+              },
+              "minimum_battery_reserve": {
+                "hours": "array<int> (unique 0..23 ascending)",
+                "minimum_energy_kwh": "number (0..battery.capacity_kwh)"
+              },
+              "no_charge_window": {
+                "hours": "array<int> (unique 0..23 ascending)"
+              },
+              "no_discharge_window": {
+                "hours": "array<int> (unique 0..23 ascending)"
+              },
+              "max_grid_window": {
+                "hours": "array<int> (unique 0..23 ascending)",
+                "max_grid_kwh": "number (>= 0)"
+              }
+            },
+            "explanation": "string (non-empty)"
+          }
+        ],
+        "hourly_plan": [
+          {
+            "hour": "integer (0..23 in order)",
+            "grid_kwh": "number (>= 0)",
+            "solar_used_kwh": "number (>= 0)",
+            "battery_action": "enum: charge | discharge | idle",
+            "battery_kwh": "number (>= 0; 0 when idle)",
+            "battery_energy_after_kwh": "number (within active reserve..capacity; hour 23 == initial_energy_kwh)"
+          }
+        ],
+        "total_grid_kwh": "number (recalculated sum of hourly_plan.grid_kwh)",
+        "total_cost_bdt": "number (recalculated sum of hourly_plan.grid_kwh * tariff_bdt_per_kwh)",
+        "peak_grid_kwh": "number (recalculated max of hourly_plan.grid_kwh)",
+        "plan_summary": "string (non-empty human-readable summary)"
+      },
+      "responses": {
+        "200": "Valid optimal 24-hour schedule returned.",
+        "400": "Malformed JSON request body.",
+        "422": "Invalid request payload, invalid directive structure, or infeasible constraints.",
+        "503": "Pipeline not ready (LLM interpreter not yet wired).",
+        "500": "Controlled internal error (no stack traces or secrets exposed)."
+      }
+    }
+  ],
+  "integration_hooks": {
+    "person_1_llm_interpreter": {
+      "file": "app/directive_interpretation/interpreter.py",
+      "protocol": "DirectiveInterpreter.interpret(notes: Sequence[str], context: InterpretationContext) -> list[DirectiveInterpretation]",
+      "wired_in": "app/api/dependencies.py -> OptimizationService(settings, interpreter=...)"
+    },
+    "person_2_optimizer_core": {
+      "file": "app/optimizer/solver.py",
+      "implementation": "HighsEnergyOptimizer.solve(data: OptimizationInput) -> OptimizationResult",
+      "constraints_compiler": "app/optimizer/constraints.py"
+    },
+    "schedule_verifier": {
+      "file": "app/optimizer/validator.py",
+      "entrypoint": "verify_schedule(request, response, ground_truth_directives=None, tolerance=0.01) -> list[str]"
+    },
+    "application_service": {
+      "file": "app/services/optimization_service.py",
+      "class": "OptimizationService"
+    }
+  }
+}

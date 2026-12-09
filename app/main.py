@@ -11,6 +11,8 @@ from fastapi.responses import JSONResponse
 
 from app.api.routes import router
 from app.config import get_settings
+from app.optimizer.constraints import DirectiveValidationError
+from app.optimizer.solver import OptimizationInfeasibleError
 from app.services.optimization_service import PipelineNotReadyError
 
 logger = logging.getLogger(__name__)
@@ -34,6 +36,24 @@ def create_app() -> FastAPI:
         return JSONResponse(
             status_code=422,
             content={"detail": jsonable_encoder(errors)},
+        )
+
+    @app.exception_handler(DirectiveValidationError)
+    async def directive_validation_handler(
+        request: Request, exc: DirectiveValidationError
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=422,
+            content={"detail": f"Invalid directive interpretation: {exc}"},
+        )
+
+    @app.exception_handler(OptimizationInfeasibleError)
+    async def optimization_infeasible_handler(
+        request: Request, exc: OptimizationInfeasibleError
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=422,
+            content={"detail": f"Infeasible optimization problem: {exc}"},
         )
 
     @app.exception_handler(PipelineNotReadyError)
