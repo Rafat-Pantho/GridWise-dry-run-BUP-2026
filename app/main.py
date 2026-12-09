@@ -65,8 +65,52 @@ def create_app() -> FastAPI:
             for err in exc.errors()
         ]
         return JSONResponse(
+<<<<<<< Updated upstream
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             content={"detail": "Invalid request payload.", "errors": safe_errors},
+=======
+            status_code=422,
+            content={"detail": jsonable_encoder(errors)},
+        )
+
+    @app.exception_handler(DirectiveValidationError)
+    async def directive_validation_handler(
+        request: Request, exc: DirectiveValidationError
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=422,
+            content={"detail": f"Invalid directive interpretation: {exc}"},
+        )
+
+    @app.exception_handler(OptimizationInfeasibleError)
+    async def optimization_infeasible_handler(
+        request: Request, exc: OptimizationInfeasibleError
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=422,
+            content={"detail": f"Infeasible optimization problem: {exc}"},
+        )
+
+    @app.exception_handler(LLMError)
+    async def llm_error_handler(request: Request, exc: LLMError) -> JSONResponse:
+        logger.warning("LLM pipeline failed", extra={"error_code": exc.code})
+        status_code = 500 if exc.code in {
+            "llm_malformed_response",
+            "llm_validation_error",
+        } else 503
+        return JSONResponse(
+            status_code=status_code,
+            content={"detail": exc.public_message},
+        )
+
+    @app.exception_handler(PipelineNotReadyError)
+    async def pipeline_not_ready_handler(
+        request: Request, exc: PipelineNotReadyError
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=503,
+            content={"detail": exc.public_message},
+>>>>>>> Stashed changes
         )
 
     @app.exception_handler(Exception)
