@@ -1,10 +1,18 @@
+# Secrets & local environment files (NEVER commit real keys)
 .env
 .env.*
 !.env.example
+
+# Virtual environments & Conda
 .venv/
 venv/
+.conda/
+env/
+
+# Python bytecode & caches
 __pycache__/
 *.py[cod]
+*$py.class
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
@@ -13,6 +21,13 @@ htmlcov/
 dist/
 build/
 *.egg-info/
+
+# Logs & local verification outputs
+*.log
+logs/
+
+# OS & editor files
 .DS_Store
+Thumbs.db
 .idea/
 .vscode/
