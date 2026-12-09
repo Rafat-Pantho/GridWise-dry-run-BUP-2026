@@ -131,8 +131,6 @@ One `directive_interpretation` entry is returned per note, in `note_index` order
 Hours are unique integers `0..23` in ascending order. Windows are start-inclusive, end-exclusive:
 "1 PM to 3 PM" → `[13, 14]`.
 
-<<<<<<< HEAD
-
 ### Status codes
 
 | Code | Meaning                                                                |
@@ -146,7 +144,6 @@ Hours are unique integers `0..23` in ascending order. Windows are start-inclusiv
 ## 4. Quickstart (clean machine)
 
 Requires **Python 3.12+** and git.
-=======
 
 ## Gemini model and API format
 
@@ -222,12 +219,6 @@ app/
 - The response schema requires exactly one interpretation per contiguous
   `note_index` starting at 0 and an ordered 24-hour plan.
 
-## Local setup
-
-Python 3.12+ is required.
-
-> > > > > > > ecf97fd (Feat. (LLM): Added Gemini directive interpreter)
-
 ```bash
 git clone <repository-url>
 cd GridWise-dry-run-BUP-2026
@@ -246,9 +237,7 @@ Start the service:
 uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 
-<<<<<<< HEAD
 Health check:
-=======
 
 Required model configuration: `GEMINI_API_KEY`, `GEMINI_MODEL`.
 Request/latency controls: `GEMINI_TIMEOUT_SECONDS`, `GEMINI_MAX_RETRIES`,
@@ -263,8 +252,6 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
 Check readiness:
-
-> > > > > > > ecf97fd (Feat. (LLM): Added Gemini directive interpreter)
 
 ```bash
 curl -s http://localhost:8000/health
@@ -326,7 +313,6 @@ They cover the health contract, malformed JSON → 400, request/schema validatio
 sample against the shared Pydantic contracts, directive guardrails at the schema boundary, hour
 normalization, and the optimizer.
 
-<<<<<<< HEAD
 End-to-end check of the optimizer against all 10 public sample cases (energy balance, battery
 bounds, directives, neutrality, recalculated totals, cost vs. the reference, latency), plus live
 HTTP checks against a running server:
@@ -334,8 +320,6 @@ HTTP checks against a running server:
 ```bash
 python scripts/verify_system.py --base-url http://127.0.0.1:8000
 ```
-
-=======
 
 - the health contract;
 - malformed JSON → HTTP 400;
@@ -352,15 +336,9 @@ python scripts/verify_system.py --base-url http://127.0.0.1:8000
 All provider tests use HTTPX mocks; tests require no key and make no billable
 model requests.
 
-> > > > > > > ecf97fd (Feat. (LLM): Added Gemini directive interpreter)
-
 The public cases are used only as fixtures. No sample output is hard-coded in the application.
 
-<<<<<<< HEAD
-
 ## 7. Docker fallback
-
-=======
 
 1. ✅ Requirement inspection and canonical schema extraction.
 2. ✅ Shared Pydantic contracts and project skeleton.
@@ -373,25 +351,19 @@ The public cases are used only as fixtures. No sample output is hard-coded in th
 8. PuLP/HiGHS optimizer implementing the exact 24-hour energy model.
 9. Dockerfile, `render.yaml`, README deployment section and Cloud Run notes.
 
-> > > > > > > ecf97fd (Feat. (LLM): Added Gemini directive interpreter)
-
 ```bash
 docker build -t gridwise-api .
 docker run --rm -p 8000:8000 -e GEMINI_API_KEY=<your-key> gridwise-api
 curl -s http://localhost:8000/health
 ```
 
-<<<<<<< HEAD
 The image exposes port `8000`, binds `0.0.0.0`, and contains no secrets; pass them at run time.
 Registry image reference (fill in before submission): `<registry>/<image>:<exact-tag-or-digest>`.
-=======
 
 - `/optimize-energy` is not connected to the interpreter yet; it returns `503` after request validation. The app creates and reuses the interpreter/client in lifespan for subsequent service integration.
 - No live Gemini request has been made in this repository yet; the model credential is not configured in this environment.
 - No solver has been implemented yet.
 - Docker/Render deployment files are not created yet.
-
-> > > > > > > ecf97fd (Feat. (LLM): Added Gemini directive interpreter)
 
 ## 8. Deployment
 
